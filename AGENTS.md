@@ -189,9 +189,10 @@ Scaling discipline: atomic pages (400-line soft cap, 800-line hard cap), sharded
 Full conventions live in `wiki/SCHEMA.md`. Treat it as authoritative when it disagrees with this summary.
 
 # BEGIN managed-by-agent-config
-## MANDATORY: Read project instructions first
+## MANDATORY: Read core ruleset, then project instructions
 
-At the start of every task, read `.github/copilot-instructions.md` in full.
+At the start of every task, read the core ruleset `~/src/agent-config/copilot-instructions.md` in full.
+Then read this project's own instructions (`.github/copilot-instructions.md` or `AGENTS.md`) if they are not this same file.
 
 ## Answer Self-Test (MANDATORY — run before sending every response)
 
