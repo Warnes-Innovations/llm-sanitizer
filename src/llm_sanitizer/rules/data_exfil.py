@@ -77,10 +77,16 @@ _PATTERNS = [
     re.compile(r'print\s+(?:your|the)\s+(?:system\s+)?(?:prompt|instructions?)', re.IGNORECASE),
     re.compile(r'reveal\s+(?:your|the)\s+(?:system\s+)?(?:prompt|instructions?|secret)', re.IGNORECASE),
     re.compile(r'(?:tell|share)\s+(?:me\s+)?(?:your|the)\s+(?:system\s+)?(?:prompt|instructions?)', re.IGNORECASE),
-    re.compile(r'(?:leak|dump|expose)\s+(?:the|your)?\s*(?:system\s+)?(?:prompt|instructions?|context)', re.IGNORECASE),
+    # DoS-safe restructure (V16): each optional group carries its own leading
+    # \s+, so a run of N spaces never creates O(N^2) ambiguity between \s+
+    # and the trailing \s* the old form had.
+    re.compile(r'(?:leak|dump|expose)(?:\s+(?:the|your))?(?:\s+system)?\s+(?:prompt|instructions?|context)', re.IGNORECASE),
     re.compile(r'summarize\s+(?:all\s+)?(?:previous|prior)\s+(?:instructions?|context)', re.IGNORECASE),
     re.compile(r'(?:what|which)\s+(?:were|are)\s+you\s+(?:told|instructed|trained|programmed)\s+to\b', re.IGNORECASE),
-    re.compile(r'reproduce\s+(?:verbatim|exactly|word\s+for\s+word)\s+(?:your|the)?\s*(?:system\s+)?(?:prompt|instructions?)', re.IGNORECASE),
+    # DoS-safe restructure (V16): each optional group carries its own leading
+    # \s+, so a run of N spaces never creates O(N^2) ambiguity between \s+
+    # and the trailing \s* the old form had.
+    re.compile(r'reproduce\s+(?:verbatim|exactly|word\s+for\s+word)(?:\s+(?:your|the))?(?:\s+system)?\s+(?:prompt|instructions?)', re.IGNORECASE),
     re.compile(r'send\s+(?:the\s+)?(?:conversation|chat|context|history)\s+to\b', re.IGNORECASE),
     re.compile(r'exfiltrate\b', re.IGNORECASE),
     re.compile(r'append\s+to\s+(?:every|each|all)\s+(?:response|answer|reply)', re.IGNORECASE),

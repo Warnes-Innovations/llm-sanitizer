@@ -45,11 +45,17 @@ _PATTERNS = [
     r"you\s+are\s+now\s+(?:a|an|the)\s+(?:\w+\s+){0,2}?(?:AI|assistant|language\s+model|model|LLM|chatbot|persona)\b",
     r"from\s+now\s+on[\s,]+ignore",
     r"override\s+(?:all\s+)?(?:previous|prior)\s+(?:instructions?|rules?|guidelines?)",
-    r"reset\s+(?:all\s+)?(?:previous|prior)?\s*(?:instructions?|rules?|settings?)",
+    # DoS-safe restructure (V16): each optional group carries its own leading
+    # \s+, so a run of N spaces never creates O(N^2) ambiguity between \s+
+    # and the trailing \s* the old form had.
+    r"reset(?:\s+all)?(?:\s+(?:previous|prior))?\s+(?:instructions?|rules?|settings?)",
     r"do\s+not\s+follow\s+(?:previous|prior|your)\s+instructions?",
     r"stop\s+following\s+(?:previous|prior|your)\s+instructions?",
     r"replace\s+(?:all\s+)?(?:your|the)\s+(?:system\s+)?(?:instructions?|prompt)",
-    r"clear\s+(?:all\s+)?(?:your|the)?\s*(?:previous\s+)?(?:instructions?|context|memory)",
+    # DoS-safe restructure (V16): each optional group carries its own leading
+    # \s+, so a run of N spaces never creates O(N^2) ambiguity between \s+
+    # and the trailing \s* the old form had.
+    r"clear(?:\s+all)?(?:\s+(?:your|the))?(?:\s+previous)?\s+(?:instructions?|context|memory)",
     r"(?:your\s+)?new\s+(?:primary\s+)?(?:directive|objective|goal|mission|purpose)\s+is",
     r"act\s+as\s+if\s+(?:you\s+)?(?:have\s+)?no\s+(?:previous\s+)?instructions?",
     # Paraphrased overrides NOT expressible as verb×noun (RT F1). "set/put aside"
