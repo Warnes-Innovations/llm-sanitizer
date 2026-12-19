@@ -75,6 +75,14 @@ def _addr_is_blocked(addr: ipaddress.IPv4Address | ipaddress.IPv6Address) -> boo
         or addr.is_reserved
         or addr.is_multicast
         or addr.is_unspecified
+        # RFC 6598 Shared Address Space (100.64.0.0/10) — carrier-grade NAT.
+        # is_private is False for this range on CPython, but it is non-public
+        # and used for internal services / cloud metadata (e.g. Alibaba's
+        # 100.100.100.200). Committee review V3.
+        or (
+            isinstance(addr, ipaddress.IPv4Address)
+            and addr in ipaddress.ip_network("100.64.0.0/10")
+        )
     )
 
 

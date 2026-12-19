@@ -351,17 +351,23 @@ class TestIterScannableFiles:
         assert [f.name for f in files] == ["clean.md"]
 
     def test_glob_pattern_exact_filename_match(self, tmp_path: Path) -> None:
-        # NOTE: glob_pattern.lstrip("**/") strips the leading *, *, / characters
-        # individually (not the literal "**/" prefix), so any leading-wildcard
-        # pattern like "**/*.md" collapses to ".md" and only matches a file
-        # named exactly ".md" — this is a known pre-existing limitation (see
-        # docs/agent-ops/layers/layer-1-supply-chain.md's "--glob is currently
-        # buggy" note), unchanged by this refactor. This test documents the
-        # actual current behavior rather than the intended one.
+        # A bare filename glob matches that filename at any depth.
         (tmp_path / "a.md").write_text("x")
         (tmp_path / "b.py").write_text("x")
         files = iter_scannable_files(tmp_path, glob_pattern="a.md")
         assert [f.name for f in files] == ["a.md"]
+
+    def test_glob_pattern_wildcard_finds_nested(self, tmp_path: Path) -> None:
+        # The glob filter must match relative paths, not just basenames.
+        # Previously `glob_pattern.lstrip("**/")` stripped a character set,
+        # not a prefix, so `**/*.md` became `.md` and matched nothing — a
+        # fail-open on directory scans. Committee review V1.
+        (tmp_path / "a.md").write_text("x")
+        (tmp_path / "b.py").write_text("x")
+        (tmp_path / "sub").mkdir()
+        (tmp_path / "sub" / "c.md").write_text("x")
+        files = iter_scannable_files(tmp_path, glob_pattern="**/*.md")
+        assert sorted(f.name for f in files) == ["a.md", "c.md"]
 
     def test_empty_directory_returns_no_files(self, tmp_path: Path) -> None:
         assert iter_scannable_files(tmp_path) == []

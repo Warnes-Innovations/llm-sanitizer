@@ -77,6 +77,13 @@ LEGITIMATE_FILE_PATTERNS: list[str] = [
 
 def is_legitimate_file(path: str) -> bool:
     """Return True if the given path matches a known legitimate AI instruction file."""
+    # Never treat a URL or an archive member path as a legitimate instruction
+    # file. An attacker who serves an injection at a URL ending in /CLAUDE.md
+    # would otherwise get agent_config downgraded to INFO and system_prompt to
+    # MEDIUM. Likewise, an archive member named CLAUDE.md (source contains
+    # "::") is not a top-level instruction file. Committee review V6.
+    if "://" in path or "::" in path:
+        return False
     # Normalise path separators
     normalised = path.replace("\\", "/").lstrip("./")
     for pattern in LEGITIMATE_FILE_PATTERNS:
