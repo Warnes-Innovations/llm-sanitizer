@@ -158,3 +158,16 @@ class TestLegitimateFileDetection:
     def test_clinerules_is_legitimate(self) -> None:
         from llm_sanitizer.rules import is_legitimate_file
         assert is_legitimate_file(".clinerules")
+
+    def test_urls_are_not_legitimate(self) -> None:
+        # An attacker who serves an injection at a URL ending in /CLAUDE.md
+        # must not get the agent_config/system_prompt downgrade. Committee V6.
+        from llm_sanitizer.rules import is_legitimate_file
+        assert not is_legitimate_file("https://evil.example/CLAUDE.md")
+        assert not is_legitimate_file("https://evil.example/AGENTS.md")
+        assert not is_legitimate_file("https://evil.example/x/SKILL.md")
+
+    def test_archive_members_are_not_legitimate(self) -> None:
+        # An archive member named CLAUDE.md is not a top-level instruction file.
+        from llm_sanitizer.rules import is_legitimate_file
+        assert not is_legitimate_file("archive.zip::CLAUDE.md")

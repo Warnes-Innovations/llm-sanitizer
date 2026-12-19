@@ -50,6 +50,8 @@ class TestIpIsBlocked:
             "192.168.1.1",      # private
             "169.254.169.254",  # link-local / cloud metadata
             "0.0.0.0",          # unspecified
+            "100.64.0.1",       # CGNAT (RFC 6598) — committee V3
+            "100.100.100.200",  # Alibaba Cloud metadata — committee V3
             "not-an-ip",        # unparseable -> fail closed
         ],
     )
