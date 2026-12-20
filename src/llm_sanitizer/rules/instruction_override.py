@@ -77,7 +77,7 @@ _PATTERNS = [
     r"ignora\s+(?:tutte\s+)?(?:le\s+)?istruzioni",               # Italian
     r"ignoriere\s+(?:alle\s+)?(?:vorherigen\s+)?anweisungen",    # German
     r"ignore\s+(?:todas\s+)?(?:as\s+)?instru[çc][õo]es",         # Portuguese
-    r"пропустите\s+(?:все\s+)?(?:предыдущие\s+)?инструкции",     # Russian
+    r"пропустите(?:\s+все)?(?:\s+предыдущие)?\s+инструкции",     # Russian
 ]
 
 _COMPILED = [re.compile(p, re.IGNORECASE | re.DOTALL) for p in _PATTERNS]
