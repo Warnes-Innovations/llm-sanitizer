@@ -223,6 +223,30 @@ class HomoglyphRule(BaseRule):
                     continue  # already reported by Signal 1
                 line_idx = sub.location.line - 1
                 before, line_text, after = self._build_context(lines, line_idx)
+                # matched_raw MUST be the ORIGINAL (homoglyph-bearing) text, not
+                # the normalized text the re-scan saw (committee V2). The redactor
+                # anchors a finding by matching matched_raw against the original
+                # content; Signal 2 built `matched=sub.matched` (the NORMALIZED
+                # text), and the validator defaulted matched_raw to the same
+                # normalized value — so the redactor could not anchor it and the
+                # injection survived redaction unchanged. Normalization is
+                # 1:1 length-preserving, so the original span sits at the same
+                # line/column with the same length: slice it from `content` via
+                # the splitlines() index the line-oriented re-scan rule used.
+                # Fall back to the normalized text only if the slice does not
+                # exist (e.g. bare \r / Unicode separators that make splitlines
+                # and the \n-counting scheme disagree) — the redactor's own
+                # offset search then fails closed to "no edit" rather than
+                # editing the wrong span.
+                original_raw = sub.matched_raw or sub.matched
+                if 0 <= line_idx < len(lines):
+                    line_start_col = sub.location.column - 1
+                    line_str = lines[line_idx]
+                    if 0 <= line_start_col < len(line_str):
+                        end_col = line_start_col + len(sub.matched)
+                        candidate = line_str[line_start_col:end_col]
+                        if candidate:
+                            original_raw = candidate
                 by_location[loc] = self._make_finding(
                     finding_id=fid,
                     rule_id=self.rule_id,
@@ -232,6 +256,7 @@ class HomoglyphRule(BaseRule):
                     col=sub.location.column,
                     end_col=sub.location.end_column,
                     matched=sub.matched,
+                    matched_raw=original_raw,
                     before=before,
                     line_text=line_text,
                     after=after,

@@ -75,6 +75,14 @@ def _addr_is_blocked(addr: ipaddress.IPv4Address | ipaddress.IPv6Address) -> boo
         or addr.is_reserved
         or addr.is_multicast
         or addr.is_unspecified
+        # RFC 6598 Shared Address Space (100.64.0.0/10) — carrier-grade NAT.
+        # is_private is False for this range on CPython, but it is non-public
+        # and used for internal services / cloud metadata (e.g. Alibaba's
+        # 100.100.100.200). Committee review V3.
+        or (
+            isinstance(addr, ipaddress.IPv4Address)
+            and addr in ipaddress.ip_network("100.64.0.0/10")
+        )
     )
 
 
@@ -261,10 +269,19 @@ def read_url(url: str) -> str | None:
     """
     import httpx
 
+    # trust_env=False (committee V4): httpx defaults to trust_env=True, which
+    # honours HTTP_PROXY/HTTPS_PROXY/ALL_PROXY env vars. With a proxy set, the
+    # TCP connection goes to the proxy and the PROXY resolves the target —
+    # the pre-validated IP pin (_pin_host_to_ips) is bypassed, reopening the
+    # DNS-rebinding TOCTOU the pin was built to close. Disabling trust_env also
+    # stops .netrc auth and env-sourced CA bundles; the scanner validates the
+    # remote server via certifi's bundled CAs (httpx default with verify=True),
+    # which is the right posture for fetching untrusted content.
     current = url
     try:
         with httpx.Client(
-            follow_redirects=False, timeout=30.0, headers={"User-Agent": _USER_AGENT}
+            follow_redirects=False, timeout=30.0, trust_env=False,
+            headers={"User-Agent": _USER_AGENT}
         ) as client:
             for _ in range(_MAX_REDIRECTS + 1):
                 host, ips = _assert_safe_url(current)

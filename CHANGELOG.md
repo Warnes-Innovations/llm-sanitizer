@@ -7,6 +7,38 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security (three detection-evasion fixes from the 2026-12-18 fleet-flush review)
+
+- **Homoglyph-disguised injections survived redaction (V2).** The homoglyph
+  rule's whole-content re-scan (Signal 2) built its finding with the
+  *normalized* text as `matched`, and the model validator defaulted
+  `matched_raw` to that same normalized value. The redactor anchors a finding
+  by matching `matched_raw` against the *original* (homoglyph-bearing) content,
+  so it could not locate the span and the injection passed through unchanged —
+  detected but not redacted, the exact failure the redactor exists to prevent.
+  Fixed: Signal-2 findings now carry the original text slice (reconstructed
+  from the finding's line/column, which normalization preserves 1:1) as
+  `matched_raw`, so the redactor anchors and removes them.
+- **`httpx` honoured proxy env vars, bypassing the SSRF DNS pin (V4).**
+  `read_url` constructed `httpx.Client()` with the default `trust_env=True`,
+  so `HTTP_PROXY`/`HTTPS_PROXY`/`ALL_PROXY` redirected the connection to a
+  proxy, which then resolved the target itself — defeating the pre-validated
+  IP pin (`_pin_host_to_ips`) and reopening the DNS-rebinding TOCTOU the pin
+  was built to close. Fixed: the client is now constructed with
+  `trust_env=False`; the scanner validates the remote server via certifi's
+  bundled CAs, the correct posture for fetching untrusted content.
+- **Line-wrapped payloads evaded every per-line keyword rule (V5).** The
+  instruction-override, role-play and data-exfil rules matched per line, so a
+  hard-wrapped payload (`"ignore all\nprevious instructions"`) split the
+  phrase across a line boundary and each fragment matched nothing. The
+  semantic-intent classifier's span regex had the same defect (`\n` ended a
+  span). Fixed: the three phrase rules now match over the whole content
+  (`\s+` already spans newlines), with offsets mapped back to line/column;
+  the `[^.\n]` sentence-boundary precision guards in role-play/data-exfil
+  stay correctly line-bounded. The semantic span regex now crosses a single
+  (non-blank) newline so a wrapped sentence is one span, while paragraph
+  breaks still split.
+
 ## [0.7.1] — 2026-09-25
 
 ### Security (denial of service in the scanner's own regexes)

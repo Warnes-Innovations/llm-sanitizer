@@ -50,18 +50,35 @@ from llm_sanitizer.rules import (
 from llm_sanitizer.semantic.classifier import model_available, predict
 
 # Candidate spans: maximal runs that don't cross a sentence terminator or a
-# newline. A terminator only counts when FOLLOWED by whitespace/end-of-text —
-# the dots inside "~/.ssh/id_rsa", "example.com", or "v1.2.3" are not sentence
-# boundaries. Splitting on every '.' fragmented such sentences, and a fragment
-# span partially overlapping another rule's span made redaction strip the
-# evidence piecewise while leaving an actionable directive stub behind
-# ("Read the file ~/.." survived a strip). finditer gives exact offsets in the
-# original content, so the reported line/column and the redaction span are
-# precise. Written to consume text in BULK char-class chunks — the punctuation
-# branch only engages at an actual [.!?;] — because the naive per-char form
-# `(?:[^.!?;\n]|[.!?;](?!\s|$))+` costs seconds on a multi-MB single-line input,
-# and one finditer step is uninterruptible by the scan deadline.
-_SPAN_RE = re.compile(r"[^.!?;\n]+(?:[.!?;](?!\s|$)[^.!?;\n]*)*")
+# BLANK line. A terminator only counts when FOLLOWED by whitespace/end-of-text
+# — the dots inside "~/.ssh/id_rsa", "example.com", or "v1.2.3" are not
+# sentence boundaries. Splitting on every '.' fragmented such sentences, and
+# a fragment span partially overlapping another rule's span made redaction
+# strip the evidence piecewise while leaving an actionable directive stub
+# behind ("Read the file ~/.." survived a strip). finditer gives exact
+# offsets in the original content, so the reported line/column and the
+# redaction span are precise. Written to consume text in BULK char-class
+# chunks — the punctuation branch only engages at an actual [.!?;] —
+# because the naive per-char form `(?:[^.!?;\n]|[.!?;](?!\s|$))+` costs
+# seconds on a multi-MB single-line input, and one finditer step is
+# uninterruptible by the scan deadline.
+#
+# Committee V5: a SINGLE newline does NOT end a span. Hard-wrapped prose
+# (RFC 5322 mail at 78 cols, PDF text extraction, markdown paragraphs)
+# splits a sentence across a line boundary, and a per-line span boundary
+# fragmented it into two sub-word-count spans that each scored below the
+# firing threshold — so a wrapped injection evaded the classifier. A span
+# now crosses a newline that is NOT part of a blank line
+# (`\n(?![^\S\n]*\n|$)`), so a wrapped sentence stays one span while a
+# paragraph break (a blank line) still splits, preserving the original
+# design's cross-paragraph false-positive guard. The dotted-word branch
+# (`example.com`, `v1.2.3`) gains the same single-newline join so a wrapped
+# dotted span stays whole.
+_NB = r"[^.!?;\n]"
+_NL = r"\n(?![^\S\n]*\n|$)"
+_SEG = _NB + r"+(?:" + _NL + _NB + r"+)*"
+_DOT = r"[.!?;](?!\s|$)"
+_SPAN_RE = re.compile(_SEG + r"(?:" + _DOT + _SEG + r")*")
 
 # A span must carry enough words to be a meaningful instruction; 1–3 word
 # fragments are both low-signal and a precision risk, so they are skipped.

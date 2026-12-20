@@ -1,0 +1,11 @@
+{
+  "layer_name": "llm-sanitizer",
+  "order": 50,
+  "description": "LLM sanitizer — content scanning and redaction. Contributes the publish prompt; installed as a dependency by agent-config setup.sh and auto-discovered as a layer for command linking.",
+  "commands": ".github/prompts",
+  "skills": null,
+  "agents": null,
+  "settings": null,
+  "mcp": null,
+  "fragments": null
+}

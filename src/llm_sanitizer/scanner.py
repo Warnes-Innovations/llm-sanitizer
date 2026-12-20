@@ -214,7 +214,25 @@ def walk_scannable(
             files.append(Path(dirpath) / name)
 
     if glob_pattern != "**/*":
-        files = [p for p in files if fnmatch.fnmatch(p.name, glob_pattern.lstrip("**/"))]
+        # Match against the path RELATIVE to the root, not just the basename.
+        # The old code used `glob_pattern.lstrip("**/")` which strips a
+        # CHARACTER SET ({*, /}), not a prefix — so `**/*.md` became `.md`,
+        # which matched no filename, and every glob-patterned directory scan
+        # returned zero files (a fail-open: a clean-looking empty report on a
+        # directory full of injections). Committee review V1.
+        files = [
+            p for p in files
+            if fnmatch.fnmatch(
+                p.relative_to(root).as_posix(), glob_pattern
+            )
+            # A `**/X` pattern should also match `X` at the top level, which
+            # fnmatch does not do on its own (the `**/` prefix requires at
+            # least one directory). Also try stripping the `**/` prefix.
+            or fnmatch.fnmatch(
+                p.relative_to(root).as_posix(),
+                glob_pattern.removeprefix("**/"),
+            )
+        ]
     return files, ExclusionStats(
         specified=len(_EXCLUDED_DIR_NAMES),
         matched=frozenset(matched),
