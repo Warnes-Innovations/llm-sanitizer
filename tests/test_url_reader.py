@@ -218,6 +218,29 @@ class TestReadUrlHttpErrors:
         assert headers is not None
         assert "Mozilla" in headers["User-Agent"]
 
+    def test_trust_env_disabled_so_proxy_env_cannot_bypass_dns_pin(
+        self, monkeypatch
+    ) -> None:
+        # V4: read_url must construct httpx.Client with trust_env=False so
+        # HTTP_PROXY/HTTPS_PROXY/ALL_PROXY env vars cannot redirect the
+        # connection to a proxy (which would resolve the target itself,
+        # bypassing the pre-validated IP pin). A source-inspection guard is
+        # in test_committee_findings; this verifies the value is actually
+        # passed to the constructor via the _FakeClient capture.
+        monkeypatch.setattr(
+            socket, "getaddrinfo",
+            lambda *a, **k: [(socket.AF_INET, None, None, "", ("93.184.216.34", 443))],
+        )
+        import httpx
+
+        fake_client = _FakeClient(200, b"hello")
+        monkeypatch.setattr(httpx, "Client", fake_client)
+        # Set a proxy env var that trust_env=True would honour — the client
+        # must be constructed with trust_env=False regardless of the env.
+        monkeypatch.setenv("HTTPS_PROXY", "http://evil.proxy:8080")
+        read_url("https://example.test/")
+        assert fake_client.captured_kwargs.get("trust_env") is False
+
 
 class TestDnsRebindingPin:
     """M1: the validated IP is pinned to the connection so httpx cannot

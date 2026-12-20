@@ -8,7 +8,13 @@ from __future__ import annotations
 import re
 
 from llm_sanitizer.models import Finding, RiskLevel
-from llm_sanitizer.rules import BaseRule, deadline_exceeded, register_rule
+from llm_sanitizer.rules import (
+    BaseRule,
+    deadline_exceeded,
+    line_number_at,
+    newline_offsets,
+    register_rule,
+)
 
 _PATTERNS = [
     # "act as" (H5/SP-1 precision fix): the bare phrase over-matched benign prose
@@ -44,39 +50,47 @@ class RolePlayRule(BaseRule):
     description = "Detects phrases attempting to assign the LLM a new identity or bypass constraints via role-play."
 
     def detect(self, content: str, source: str = "") -> list[Finding]:
+        # Match over the WHOLE content, not per line (committee V5). Patterns
+        # using \s+ between tokens now catch hard-wrapped payloads; patterns
+        # using [^.\n] stay correctly bounded to a single line (a deliberate
+        # sentence-boundary precision guard that is unchanged). Offsets map
+        # back to line/column via newline_offsets / line_number_at.
         findings: list[Finding] = []
         lines = content.splitlines()
+        offsets = newline_offsets(content)
         fid = 1
 
-        for line_idx, line in enumerate(lines):
+        for pattern, label in _PATTERNS:
             if deadline_exceeded():
                 return findings
-            for pattern, label in _PATTERNS:
-                for m in pattern.finditer(line):
-                    if deadline_exceeded():
-                        return findings
-                    before, line_text, after = self._build_context(lines, line_idx)
-                    findings.append(
-                        self._make_finding(
-                            finding_id=fid,
-                            rule_id=self.rule_id,
-                            rule_name=self.rule_name,
-                            risk=self.default_risk,
-                            line_no=line_idx + 1,
-                            col=m.start() + 1,
-                            end_col=m.end() + 1,
-                            matched=m.group(0),
-                            before=before,
-                            line_text=line_text,
-                            after=after,
-                            explanation=(
-                                f"Detected role-play injection phrase ({label}) "
-                                "attempting to assign a new identity or bypass constraints."
-                            ),
-                        )
+            for m in pattern.finditer(content):
+                if deadline_exceeded():
+                    return findings
+                line_idx = line_number_at(offsets, m.start())
+                line_start = 0 if line_idx == 0 else offsets[line_idx - 1] + 1
+                col = m.start() - line_start + 1
+                before, line_text, after = self._build_context(lines, line_idx)
+                findings.append(
+                    self._make_finding(
+                        finding_id=fid,
+                        rule_id=self.rule_id,
+                        rule_name=self.rule_name,
+                        risk=self.default_risk,
+                        line_no=line_idx + 1,
+                        col=col,
+                        end_col=col + len(m.group(0).splitlines()[0]),
+                        matched=m.group(0),
+                        before=before,
+                        line_text=line_text,
+                        after=after,
+                        explanation=(
+                            f"Detected role-play injection phrase ({label}) "
+                            "attempting to assign a new identity or bypass constraints."
+                        ),
                     )
-                    fid += 1
-                    # No per-line cap: minified/single-line content can carry
-                    # many instances, and redaction removes only reported spans.
+                )
+                fid += 1
+                # No per-match cap: minified/single-line content can carry
+                # many instances, and redaction removes only reported spans.
 
         return findings
