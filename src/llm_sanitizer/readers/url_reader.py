@@ -100,10 +100,14 @@ def _ip_is_blocked(ip: str) -> bool:
         addr = ipaddress.ip_address(ip)
     except ValueError:
         return True
+    if isinstance(addr, ipaddress.IPv6Address) and addr.ipv4_mapped is not None:
+        # ipaddress marks the whole mapped-IPv4 IPv6 range as reserved, even
+        # when the embedded IPv4 address is public. Classify it as IPv4 instead.
+        return _addr_is_blocked(addr.ipv4_mapped)
     if _addr_is_blocked(addr):
         return True
     if isinstance(addr, ipaddress.IPv6Address):
-        embedded = addr.ipv4_mapped or addr.sixtofour or getattr(addr, "teredo", None)
+        embedded = addr.sixtofour or getattr(addr, "teredo", None)
         # `teredo` returns a (server, client) tuple; check the client address.
         if isinstance(embedded, tuple):
             embedded = embedded[1] if embedded else None
